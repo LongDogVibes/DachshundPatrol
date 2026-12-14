@@ -1,5 +1,9 @@
 # Dachshund Patrol
 
+![Title screen](screenshots/title.png)
+
+![In-game](screenshots/gameplay.png)
+
 A 2D "Moon Patrol" style game built with Python + Pygame.
 You control a black & tan dachshund patrolling the moon's surface:
 jump over craters/holes, shoot falling debris, and survive 5 stages
@@ -9,6 +13,10 @@ of increasing difficulty.
 
 - Python 3.10+
 - Pygame: `pip install pygame`
+
+## Play without installing Python
+
+Download `DachshundPatrol.exe` from the [v1.0 release](https://github.com/LongDogVibes/DachshundPatrol/releases/tag/v1.0) — double-click to play.
 
 ## How to run
 

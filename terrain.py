@@ -76,6 +76,28 @@ class Terrain:
         for start, length in self.holes:
             if c1 >= start and c0 < start + length:
                 return True
+
+    def fill_holes_between(self, world_x0, world_x1):
+        """Fill any hole overlapping world span [world_x0, world_x1] with
+        solid ground, and pause new hole generation for that distance.
+        Used to guarantee a safe respawn runway after a death."""
+        c0 = int(world_x0 // STEP)
+        c1 = int(world_x1 // STEP)
+        kept = []
+        for start, length in self.holes:
+            if c1 >= start and c0 < start + length:
+                # overwrite the pit-floor columns with flat ground
+                i0 = start - self.col0
+                i1 = i0 + length
+                lo = max(0, i0)
+                hi = min(len(self.heights), i1)
+                for i in range(lo, hi):
+                    self.heights[i] = self.base_y
+            else:
+                kept.append((start, length))
+        self.holes = kept
+        # no fresh holes for at least this many generated columns
+        self._hole_cooldown = max(self._hole_cooldown, c1 - c0)
         return False
 
     def screen_x(self, world_x):

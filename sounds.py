@@ -14,6 +14,10 @@ RATE = 22050
 
 _cache = {}
 _enabled = True
+# Actual mixer format, filled in by _ensure_mixer().  Buffers are generated
+# to match whatever the audio device really opened, so nothing plays at the
+# wrong speed/length.
+_act = {"rate": RATE, "ch": 1}
 
 
 def _ensure_mixer():
@@ -23,6 +27,13 @@ def _ensure_mixer():
     try:
         if not pygame.mixer.get_init():
             pygame.mixer.init(RATE, -16, 1, 512)
+        init = pygame.mixer.get_init()
+        # pygame.init() opens the mixer with the system default format (e.g.
+        # 44100 Hz stereo) and re-calling init() while it is open is a no-op.
+        # Rather than fight it, remember the real format and build every sound
+        # buffer to match it (see _tone / _concat).
+        _act["rate"] = init[0] or RATE
+        _act["ch"] = init[2] or 1
     except pygame.error:
         _enabled = False
     return _enabled
@@ -30,10 +41,11 @@ def _ensure_mixer():
 
 def _tone(freq0, freq1, ms, kind="square", vol=0.5):
     """Generate a simple tone sweep as a pygame.mixer.Sound."""
-    n = max(1, int(RATE * ms / 1000))
+    rate = _act["rate"]
+    n = max(1, int(rate * ms / 1000))
     buf = array.array("h")
     phase = 0.0
-    step = 2.0 * math.pi / RATE
+    step = 2.0 * math.pi / rate
     for i in range(n):
         t = i / n
         f = freq0 + (freq1 - freq0) * t
@@ -51,14 +63,22 @@ def _tone(freq0, freq1, ms, kind="square", vol=0.5):
 
 
 def _concat(parts):
-    """Concatenate several raw 16-bit mono byte buffers into one Sound."""
-    if len(parts) == 1:
-        data = parts[0]
+    """Join raw 16-bit mono buffers and expand to the live mixer format."""
+    mono = bytearray()
+    for part in parts:
+        mono.extend(part)
+    ch = _act["ch"]
+    if ch == 1:
+        data = bytes(mono)
     else:
-        buf = bytearray()
-        for part in parts:
-            buf.extend(part)
-        data = bytes(buf)
+        # Duplicate each mono sample across the channel count so the mixer
+        # interprets the buffer at the correct speed and length.
+        src = array.array("h")
+        src.frombytes(bytes(mono))
+        out = array.array("h")
+        for s in src:
+            out.extend((s,) * ch)
+        data = out.tobytes()
     return pygame.mixer.Sound(buffer=data)
 
 
@@ -80,6 +100,11 @@ def _build_all():
     ])
     # falling into a hole: quick descending wobble, softer so it isn't harsh
     _cache["fall"] = _concat([_tone(600, 90, 380, "square", 0.22)])
+    # bonus sausage pickup: short happy blip, kept quiet
+    _cache["pickup"] = _concat([
+        _tone(740, 740, 45, "square", 0.18),
+        _tone(988, 988, 70, "square", 0.18),
+    ])
     # short "start" jingle for a fresh run (louder + longer so it's noticed)
     _cache["start"] = _concat([
         _tone(392, 392, 110, "square", 0.4),
